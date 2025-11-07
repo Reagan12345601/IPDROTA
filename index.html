@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IPD NURSES ROTA DISPLAY</title>
+<style>
+/* ===== GENERAL PAGE STYLE ===== */
+body {
+  font-family: "Segoe UI", Arial, sans-serif;
+  background: #e9eef4;
+  margin: 0;
+  padding: 0;
+  text-align: center;
+  color: #003366;
+  overflow: hidden;
+}
+
+h1 {
+  margin: 20px 0 5px;
+  font-size: 2.4rem;
+  font-weight: 700;
+  color: #003366;
+}
+
+#datetime {
+  font-size: 1.1rem;
+  color: #0066cc;
+  margin-bottom: 20px;
+}
+
+/* ===== CAROUSEL AREA ===== */
+.carousel-container {
+  position: relative;
+  width: 100%;
+  height: calc(100vh - 120px);
+  overflow: hidden;
+  background: #f9fbfd;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.wrapper {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  opacity: 0;
+  visibility: hidden;
+  transform: scale(0.98);
+  transition: all 2s ease-in-out;
+}
+
+.wrapper.active {
+  opacity: 1;
+  visibility: visible;
+  transform: scale(1);
+}
+
+/* ===== TABLE STYLING ===== */
+h2 {
+  color: #0066cc;
+  font-size: 1.8rem;
+  margin: 10px 0;
+  text-transform: uppercase;
+}
+
+table {
+  border-collapse: collapse;
+  width: 90%;
+  margin: 0 auto 20px;
+  background: #fff;
+  box-shadow: 0 6px 20px rgba(0,0,0,0.15);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+th, td {
+  border: 1px solid #ddd;
+  padding: 14px 10px;
+  text-align: center;
+}
+
+th {
+  background-color: #007BFF;
+  color: white;
+  font-weight: bold;
+  font-size: 1.1rem;
+}
+
+td {
+  font-size: 1.05rem;
+  background: #fff;
+}
+
+tbody tr:nth-child(even) {
+  background-color: #f9f9f9;
+}
+
+tbody tr:hover {
+  background-color: #eef6ff;
+}
+
+/* ===== RESPONSIVE ===== */
+@media (max-width: 768px) {
+  h1 { font-size: 1.8rem; }
+  h2 { font-size: 1.3rem; }
+  th, td { font-size: 0.9rem; padding: 8px; }
+}
+
+@media (max-width: 480px) {
+  h1 { font-size: 1.4rem; }
+  th, td { font-size: 0.8rem; }
+}
+</style>
+</head>
+<body>
+<h1>NDOLA IPD NURSES ROTA ALLOCATION</h1>
+<div id="datetime"></div>
+
+<div class="carousel-container" id="rota-container">
+  <p style="color:#0066cc;font-size:1.2rem;">Loading rota data...</p>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script>
+// ===== LIVE DATE & TIME =====
+function updateDateTime() {
+  const now = new Date();
+  const date = now.toLocaleDateString('en-GB', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+  const time = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+  document.getElementById('datetime').innerHTML = `${date} | ${time}`;
+}
+setInterval(updateDateTime, 1000);
+updateDateTime();
+
+// ===== GOOGLE SHEETS LINKS =====
+const sheets = [
+  { name: 'Ward Bed Assignments', url: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQXDzNwo6eNQKshxeEFPZgOQDbzTDr1A6fU_O_m_0jCwZXM7jjxPT6xKoGJtuuSXUE8-QNBMurR5ycc/pub?gid=1138821966&single=true&output=csv' },
+  { name: 'Ward Bed Assignments 2', url: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQXDzNwo6eNQKshxeEFPZgOQDbzTDr1A6fU_O_m_0jCwZXM7jjxPT6xKoGJtuuSXUE8-QNBMurR5ycc/pub?gid=2024410475&single=true&output=csv' },
+  { name: 'Emergency & Equipment', url: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQXDzNwo6eNQKshxeEFPZgOQDbzTDr1A6fU_O_m_0jCwZXM7jjxPT6xKoGJtuuSXUE8-QNBMurR5ycc/pub?gid=1167155637&single=true&output=csv' },
+  { name: 'Resuscitation Allocation', url: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQXDzNwo6eNQKshxeEFPZgOQDbzTDr1A6fU_O_m_0jCwZXM7jjxPT6xKoGJtuuSXUE8-QNBMurR5ycc/pub?gid=1007062122&single=true&output=csv' },
+];
+
+// ===== LOAD ONE SHEET =====
+async function loadSheet(sheet) {
+  try {
+    const response = await fetch(sheet.url);
+    if (!response.ok) throw new Error(response.statusText);
+
+    const csvText = await response.text();
+    if (!csvText.includes(',')) throw new Error("No CSV content");
+
+    const results = Papa.parse(csvText, { header: true, skipEmptyLines: true });
+    if (!results.data.length) throw new Error("Empty data");
+
+    const wrapper = document.createElement('div');
+    wrapper.classList.add('wrapper');
+
+    const title = document.createElement('h2');
+    title.textContent = sheet.name;
+    wrapper.appendChild(title);
+
+    const table = document.createElement('table');
+    const thead = document.createElement('thead');
+    const trHead = document.createElement('tr');
+
+    Object.keys(results.data[0]).forEach(header => {
+      const th = document.createElement('th');
+      th.textContent = header.trim();
+      trHead.appendChild(th);
+    });
+    thead.appendChild(trHead);
+    table.appendChild(thead);
+
+    const tbody = document.createElement('tbody');
+    results.data.forEach(row => {
+      const tr = document.createElement('tr');
+      Object.values(row).forEach(value => {
+        const td = document.createElement('td');
+        td.textContent = value || '';
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+
+    wrapper.appendChild(table);
+    return wrapper;
+
+  } catch (error) {
+    console.error(`❌ Error loading ${sheet.name}:`, error);
+    return null;
+  }
+}
+
+// ===== LOAD ALL SHEETS AND ROTATE =====
+async function loadAllSheets() {
+  const container = document.getElementById('rota-container');
+  container.innerHTML = '<p style="color:#0066cc;font-size:1.2rem;">Loading rota data...</p>';
+
+  const wrappers = [];
+  for (const sheet of sheets) {
+    const wrapper = await loadSheet(sheet);
+    if (wrapper) wrappers.push(wrapper);
+  }
+
+  container.innerHTML = '';
+  if (!wrappers.length) {
+    container.innerHTML = '<h2 style="color:#cc0000;">No data available to display</h2>';
+    return;
+  }
+
+  wrappers.forEach(w => container.appendChild(w));
+
+  let i = 0;
+  wrappers[i].classList.add('active');
+
+  setInterval(() => {
+    wrappers[i].classList.remove('active');
+    i = (i + 1) % wrappers.length;
+    wrappers[i].classList.add('active');
+  }, 30000);
+}
+
+// ===== INITIALIZE =====
+loadAllSheets();
+setInterval(loadAllSheets, 120000); // refresh every 2 min
+</script>
+</body>
+</html>
